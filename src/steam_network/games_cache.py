@@ -40,8 +40,9 @@ class LicensesCache:
 
 @dataclass
 class ParsingStatus:
-    packages_to_parse: Optional[int] = None
-    apps_to_parse: Optional[int] = None
+    """IDs still to be resolved. None means that no import has started yet."""
+    packages_to_parse: Optional[Set[str]] = None
+    apps_to_parse: Optional[Set[str]] = None
 
 
 class GamesCache(ProtoCache):
@@ -68,15 +69,14 @@ class GamesCache(ProtoCache):
 
     def start_packages_import(self, steam_licenses: List[SteamLicense]):
         package_ids = self.get_package_ids()
-        self._parsing_status.packages_to_parse = 0
-        logger.debug('Licenses to parse: %d, cached package_ids: %d', len(steam_licenses), package_ids)
+        self._parsing_status = ParsingStatus(packages_to_parse=set(), apps_to_parse=set())
+        logger.debug('Licenses to parse: %d, cached package_ids: %d', len(steam_licenses), len(package_ids))
         for steam_license in steam_licenses:
             if steam_license.license.package_id in package_ids:
                 continue
             self._storing_map.licenses.append(License(package_id=str(steam_license.license.package_id),
                                              shared=steam_license.shared))
-            self._parsing_status.packages_to_parse += 1
-        self._parsing_status.apps_to_parse = 0
+            self._parsing_status.packages_to_parse.add(str(steam_license.license.package_id))
         self._update_ready_state()
 
     def consume_added_games(self):
@@ -109,8 +109,10 @@ class GamesCache(ProtoCache):
                     packages.add(license.package_id)
         return packages
 
-    def update_packages(self):
-        self._parsing_status.packages_to_parse -= 1
+    def finish_package(self, package_id: str):
+        """Call after all apps of the package were passed to `update_license_apps`"""
+        if self._parsing_status.packages_to_parse is not None:
+            self._parsing_status.packages_to_parse.discard(package_id)
         self._update_ready_state()
 
     async def __consume_resolved_apps(self, shared_licenses: bool, apptype: str):
@@ -144,15 +146,16 @@ class GamesCache(ProtoCache):
             yield app
 
     def update_license_apps(self, package_id, appid):
-        self._parsing_status.apps_to_parse += 1
+        if self._parsing_status.apps_to_parse is not None:
+            self._parsing_status.apps_to_parse.add(appid)
         for license in self._storing_map.licenses:
             if license.package_id == package_id:
                 license.app_ids.add(appid)
 
     def update_app_title(self, appid, title, type, parent):
-        for license in self._storing_map.licenses:
-            if appid in license.app_ids:
-                self._parsing_status.apps_to_parse -= 1
+        # Steam also sends app info outside of an import, e.g. after a game was launched
+        if self._parsing_status.apps_to_parse is not None:
+            self._parsing_status.apps_to_parse.discard(appid)
         new_app = App(appid=appid, title=title, type=type, parent=parent)
         self._storing_map.apps[appid] = new_app
         if self.add_game_lever and new_app not in self._sent_apps:
@@ -161,7 +164,7 @@ class GamesCache(ProtoCache):
         self._update_ready_state()
 
     def _update_ready_state(self):
-        if self._parsing_status.packages_to_parse == 0 and self._parsing_status.apps_to_parse == 0:
+        if self._parsing_status.packages_to_parse == set() and self._parsing_status.apps_to_parse == set():
             if self._ready_event.is_set():
                 return
             logger.info("Setting state to ready")

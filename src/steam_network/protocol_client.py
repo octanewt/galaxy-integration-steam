@@ -398,8 +398,8 @@ class ProtocolClient:
         if title and type:
             self._games_cache.update_app_title(appid, title, type, parent)
 
-    def _package_info_handler(self):
-        self._games_cache.update_packages()
+    def _package_info_handler(self, package_id: str):
+        self._games_cache.finish_package(package_id)
 
     async def _translations_handler(self, appid, translations=None):
         if appid and translations:

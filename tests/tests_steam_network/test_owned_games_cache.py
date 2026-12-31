@@ -66,3 +66,47 @@ def test_cache_dump(cache):
     exp_result = r"""{"licenses": "{\"licenses\": [{\"package_id\": \"39661\", \"shared\": false, \"app_ids\": [\"286000\"]}], \"apps\": {\"286000\": {\"appid\": \"286000\", \"title\": \"Tooth and Tail\", \"type\": \"game\", \"parent\": null}}}", "version": "%s"}""" % cache.version
     assert cache.dump() == exp_result
 
+
+def _import_game(cache, package_id="1", appid="10"):
+    cache.update_license_apps(package_id, appid)
+    cache.finish_package(package_id)
+    cache.update_app_title(appid, "Game", "game", None)
+
+
+def test_not_ready_before_import_starts(cache):
+    cache.update_app_title("10", "Game", "game", None)
+    assert not cache.ready
+
+
+def test_not_ready_until_all_apps_are_resolved(cache):
+    cache.start_packages_import([SteamLicense(ProtoResponse(1), False)])
+    assert not cache.ready
+    cache.update_license_apps("1", "10")
+    cache.finish_package("1")
+    assert not cache.ready
+    cache.update_app_title("10", "Game", "game", None)
+    assert cache.ready
+
+
+def test_stays_ready_when_app_info_is_received_again(cache):
+    """Launching an owned game makes the client request its app info once more"""
+    cache.start_packages_import([SteamLicense(ProtoResponse(1), False)])
+    _import_game(cache)
+    cache.update_app_title("10", "Game", "game", None)
+    assert cache.ready
+
+
+def test_ready_when_app_belongs_to_many_packages(cache):
+    cache.start_packages_import([SteamLicense(ProtoResponse(1), False), SteamLicense(ProtoResponse(2), False)])
+    for package_id in ("1", "2"):
+        cache.update_license_apps(package_id, "10")
+        cache.finish_package(package_id)
+    cache.update_app_title("10", "Game", "game", None)
+    assert cache.ready
+
+
+def test_ready_when_package_is_both_owned_and_shared(cache):
+    """Steam sends one response for a package, even if there are two licenses for it"""
+    cache.start_packages_import([SteamLicense(ProtoResponse(1), True), SteamLicense(ProtoResponse(1), False)])
+    _import_game(cache)
+    assert cache.ready

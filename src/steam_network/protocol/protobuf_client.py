@@ -120,7 +120,7 @@ class ProtobufClient:
         self.user_nicknames_handler:        Optional[Callable[[dict], Awaitable[None]]] = None
         self.license_import_handler:        Optional[Callable[[int], Awaitable[None]]] = None
         self.app_info_handler:              Optional[Callable] = None
-        self.package_info_handler:          Optional[Callable[[], None]] = None
+        self.package_info_handler:          Optional[Callable[[str], None]] = None
         self.translations_handler:          Optional[Callable[[int, Any], Awaitable[None]]] = None
         self.stats_handler:                 Optional[Callable[[int, Any, Any], Awaitable[None]]] = None
         self.confirmed_steam_id:            Optional[int] = None #this should only be set when the steam id is confirmed. this occurs when we actually complete the login. before then, it will cause errors.
@@ -677,18 +677,17 @@ class ProtobufClient:
 
         def product_info_handler(packages, apps):
             for info in packages:
-                self.package_info_handler()
-
                 package_id = str(info.packageid)
                 package_content = vdf.binary_loads(info.buffer[4:])
                 package = package_content.get(package_id)
-                if package is None:
-                    continue
+                if package is not None:
+                    for app in package['appids'].values():
+                        appid = str(app)
+                        self.app_info_handler(package_id=package_id, appid=appid)
+                        apps_to_parse.append(app)
 
-                for app in package['appids'].values():
-                    appid = str(app)
-                    self.app_info_handler(package_id=package_id, appid=appid)
-                    apps_to_parse.append(app)
+                # only after its apps are known, or the import could look finished too early
+                self.package_info_handler(package_id)
 
             for info in apps:
                 app_content = vdf.loads(info.buffer[:-1].decode('utf-8', 'replace'))
