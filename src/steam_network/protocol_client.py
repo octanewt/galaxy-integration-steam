@@ -303,8 +303,10 @@ class ProtocolClient:
             raise translate_error(result)
 
     async def import_game_stats(self, game_ids):
+        queued = {job.get("game_id") for job in self._protobuf_client.job_list}
         for game_id in game_ids:
-            self._protobuf_client.job_list.append({"job_name": "import_game_stats", "game_id": game_id})
+            if game_id not in queued:
+                self._protobuf_client.job_list.append({"job_name": "import_game_stats", "game_id": game_id})
         #pass
 
     async def import_game_times(self):

@@ -451,10 +451,8 @@ class SteamNetworkBackend(BackendInterface):
         if self._user_info_cache.steam_id is None:
             raise AuthenticationRequired()
 
-        if not self._stats_cache.import_in_progress:
-            await self._websocket_client.refresh_game_stats(game_ids.copy())
-        else:
-            logger.info("Game stats import already in progress")
+        # Galaxy runs one import at a time, so anything left from the previous one was given up on
+        await self._websocket_client.refresh_game_stats(game_ids.copy())
         return self._stats_cache
 
     async def get_unlocked_achievements(self, game_id: str, context: Any) -> List[Achievement]:

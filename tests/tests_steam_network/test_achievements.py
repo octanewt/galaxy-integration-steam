@@ -49,3 +49,13 @@ async def test_trailing_whitespace(authenticated_plugin):
         Achievement(1551887210, None, "name 1"),
         Achievement(1551887134, None, "name 2")
     ]
+
+
+@pytest.mark.asyncio
+async def test_new_import_is_requested_when_previous_one_never_finished(authenticated_plugin, websocket_client):
+    plugin_instance = await resolve_async_fixture(authenticated_plugin)
+    plugin_instance._backend._stats_cache.start_game_stats_import(["1"])
+
+    await plugin_instance.prepare_achievements_context(["1", "2"])
+
+    websocket_client.refresh_game_stats.assert_called_once_with(["1", "2"])

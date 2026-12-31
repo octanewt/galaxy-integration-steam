@@ -79,12 +79,12 @@ def games_cache():
 
 @pytest.fixture
 def stats_cache():
-    return MagicMock(StatsCache)
+    return StatsCache()
 
 
 @pytest.fixture
 def times_cache():
-    return MagicMock(TimesCache)
+    return TimesCache()
 
 
 @pytest.fixture
@@ -815,3 +815,53 @@ async def test_rejected_automatic_logon_requires_new_login(client, protocol_clie
     user_info_cache.Clear.assert_called_once_with()
     assert client_instance._logged_on is False
     assert client_instance.communication_queues["plugin"].empty()
+
+
+@pytest.mark.asyncio
+async def test_interrupted_imports_are_resumed_after_reconnect(client, protocol_client, user_info_cache, stats_cache, times_cache):
+    client_instance = await resolve_async_fixture(client)
+    client_instance._protocol_client = protocol_client
+    client_instance._logged_on = True
+    user_info_cache.is_initialized.return_value = True
+    protocol_client.import_game_stats = AsyncMock()
+    protocol_client.import_game_times = AsyncMock()
+    protocol_client.finalize_login, _ = _finalize_login_results(UserActionRequired.NoActionRequired)
+    await client_instance.refresh_game_stats(["1", "2"])
+    await client_instance.refresh_game_times()
+    stats_cache.update_stats("1", [], [])
+    protocol_client.import_game_stats.reset_mock()
+    protocol_client.import_game_times.reset_mock()
+
+    # connection dropped and re-established
+    await asyncio.wait_for(client_instance._all_auth_calls(asyncio.get_running_loop().create_future()), 1)
+
+    protocol_client.import_game_stats.assert_called_once_with({"2"})
+    protocol_client.import_game_times.assert_called_once_with()
+
+
+@pytest.mark.asyncio
+async def test_finished_imports_are_not_repeated_after_reconnect(client, protocol_client, user_info_cache):
+    client_instance = await resolve_async_fixture(client)
+    client_instance._protocol_client = protocol_client
+    client_instance._logged_on = True
+    user_info_cache.is_initialized.return_value = True
+    protocol_client.import_game_stats = AsyncMock()
+    protocol_client.import_game_times = AsyncMock()
+    protocol_client.finalize_login, _ = _finalize_login_results(UserActionRequired.NoActionRequired)
+
+    await asyncio.wait_for(client_instance._all_auth_calls(asyncio.get_running_loop().create_future()), 1)
+
+    protocol_client.import_game_stats.assert_not_called()
+    protocol_client.import_game_times.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_imports_requested_while_disconnected_stay_pending(client, stats_cache, times_cache):
+    client_instance = await resolve_async_fixture(client)
+    client_instance._protocol_client = None
+
+    await client_instance.refresh_game_stats(["1"])
+    await client_instance.refresh_game_times()
+
+    assert stats_cache.games_to_import == {"1"}
+    assert times_cache.import_in_progress

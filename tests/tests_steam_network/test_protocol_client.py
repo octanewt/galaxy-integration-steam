@@ -378,3 +378,14 @@ def test_generate_machine_id():
 
     #check if machine_id is the same as the previous one
     assert machine_id == ProtocolClient._generate_machine_id()
+
+
+@pytest.mark.asyncio
+async def test_queued_game_stats_are_not_queued_twice(client):
+    client_instance = await resolve_async_fixture(client)
+    client_instance._protobuf_client.job_list = [{"job_name": "import_game_times"}]
+
+    await client_instance.import_game_stats(["1", "2"])
+    await client_instance.import_game_stats(["2", "3"])
+
+    assert [job.get("game_id") for job in client_instance._protobuf_client.job_list] == [None, "1", "2", "3"]

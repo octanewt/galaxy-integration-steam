@@ -209,11 +209,23 @@ class WebSocketClient:
 
     async def refresh_game_stats(self, game_ids):
         self._stats_cache.start_game_stats_import(game_ids)
-        await self._protocol_client.import_game_stats(game_ids)
+        if self._protocol_client is not None:  # otherwise requested after the reconnect
+            await self._protocol_client.import_game_stats(game_ids)
 
     async def refresh_game_times(self):
         self._times_cache.start_game_times_import()
-        await self._protocol_client.import_game_times()
+        if self._protocol_client is not None:  # otherwise requested after the reconnect
+            await self._protocol_client.import_game_times()
+
+    async def _resume_imports(self):
+        """Request again what the previous connection did not deliver; its queued jobs are gone"""
+        game_ids = self._stats_cache.games_to_import
+        if game_ids:
+            logger.info(f"Resuming stats import for {len(game_ids)} games")
+            await self._protocol_client.import_game_stats(game_ids)
+        if self._times_cache.import_in_progress:
+            logger.info("Resuming game times import")
+            await self._protocol_client.import_game_times()
 
     async def retrieve_collections(self):
         return await self._protocol_client.retrieve_collections()
@@ -332,6 +344,7 @@ class WebSocketClient:
 
         logger.info("Finished authentication")
         self._logged_on = True
+        await self._resume_imports()
 
         if not auto_relogon:
             await self.communication_queues['plugin'].put({'auth_result': ret_code})
