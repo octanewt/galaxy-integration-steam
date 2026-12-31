@@ -68,15 +68,18 @@ class GamesCache(ProtoCache):
         self._storing_map: LicensesCache = LicensesCache()
 
     def start_packages_import(self, steam_licenses: List[SteamLicense]):
-        package_ids = self.get_package_ids()
+        # the same package can be owned and shared at once, so the ID alone is not enough
+        known_licenses = {(license.package_id, license.shared) for license in self._storing_map.licenses}
         self._parsing_status = ParsingStatus(packages_to_parse=set(), apps_to_parse=set())
-        logger.debug('Licenses to parse: %d, cached package_ids: %d', len(steam_licenses), len(package_ids))
+        logger.debug('Licenses to parse: %d, cached package_ids: %d', len(steam_licenses), len(self.get_package_ids()))
         for steam_license in steam_licenses:
-            if steam_license.license.package_id in package_ids:
+            package_id = str(steam_license.license.package_id)
+            # known packages are waited for too: the caller requests all given licenses from Steam
+            self._parsing_status.packages_to_parse.add(package_id)
+            if (package_id, steam_license.shared) in known_licenses:
                 continue
-            self._storing_map.licenses.append(License(package_id=str(steam_license.license.package_id),
-                                             shared=steam_license.shared))
-            self._parsing_status.packages_to_parse.add(str(steam_license.license.package_id))
+            known_licenses.add((package_id, steam_license.shared))
+            self._storing_map.licenses.append(License(package_id=package_id, shared=steam_license.shared))
         self._update_ready_state()
 
     def consume_added_games(self):

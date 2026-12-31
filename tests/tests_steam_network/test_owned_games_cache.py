@@ -110,3 +110,24 @@ def test_ready_when_package_is_both_owned_and_shared(cache):
     cache.start_packages_import([SteamLicense(ProtoResponse(1), True), SteamLicense(ProtoResponse(1), False)])
     _import_game(cache)
     assert cache.ready
+
+
+def test_known_licenses_are_not_added_again(cache):
+    """Packages without any apps are requested again on every start"""
+    licenses = [SteamLicense(ProtoResponse(1), True), SteamLicense(ProtoResponse(2), False)]
+    cache.start_packages_import(licenses)
+    restarted_cache = GamesCache()
+    restarted_cache.loads(cache.dump())
+
+    restarted_cache.start_packages_import(licenses)
+
+    assert restarted_cache._storing_map.licenses == [License("1", True), License("2", False)]
+    assert not restarted_cache.ready
+    restarted_cache.finish_package("1")
+    restarted_cache.finish_package("2")
+    assert restarted_cache.ready
+
+
+def test_owned_and_shared_licenses_of_a_package_are_both_kept(cache):
+    cache.start_packages_import([SteamLicense(ProtoResponse(1), True), SteamLicense(ProtoResponse(1), False)])
+    assert cache._storing_map.licenses == [License("1", True), License("1", False)]
