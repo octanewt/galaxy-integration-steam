@@ -329,10 +329,8 @@ def _is_safe_executable_path(exe_path: str) -> bool:
         if ".." in normalized_path or "~" in normalized_path:
             return False
 
-        # Check for suspicious characters that could be used for injection
-        suspicious_chars = ['&', '|', ';', '`', '$', '(', ')', '<', '>', '"', "'"]
-        if any(char in normalized_path for char in suspicious_chars):
-            return False
+        # Shell metacharacters are fine: the path is run without a shell, and the default
+        # Steam folder ("Program Files (x86)") contains parentheses.
 
         # Check if the executable exists and is actually a file
         if not os.path.isfile(normalized_path):
