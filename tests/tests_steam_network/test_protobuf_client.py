@@ -1,3 +1,4 @@
+import struct
 from unittest.mock import MagicMock
 
 import pytest
@@ -7,6 +8,8 @@ from .pytest_asyncio_helpers import resolve_async_fixture
 from websockets.protocol import State
 from websockets.frames import Close
 
+from steam_network.protocol.consts import EMsg
+from steam_network.protocol.messages.steammessages_base_pb2 import CMsgProtoBufHeader
 from steam_network.protocol.protobuf_client import ProtobufClient
 
 
@@ -94,3 +97,16 @@ async def test_ensure_open_exception(client, socket_state, monkeypatch, mocker):
 
     with pytest.raises((websockets.ConnectionClosedError, websockets.InvalidState)):
         await client._get_obfuscated_private_ip()
+
+
+@pytest.mark.asyncio
+async def test_changed_session_id_does_not_break_processing(client):
+    client_instance = await resolve_async_fixture(client)
+    client_instance._session_id = 1
+    client_instance._process_message = AsyncMock()
+    header = CMsgProtoBufHeader(client_sessionid=2).SerializeToString()
+    emsg = EMsg.ClientAccountInfo | ProtobufClient._PROTO_MASK
+
+    await client_instance._process_packet(struct.pack("<2I", emsg, len(header)) + header + b"body")
+
+    client_instance._process_message.assert_called_once()
