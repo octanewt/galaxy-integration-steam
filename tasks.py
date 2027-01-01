@@ -153,6 +153,10 @@ def build(c, output="output", ziparchive=None):
     for pycache in glob(f"{output}/**/__pycache__", recursive=True):
         rmtree(pycache, ignore_errors=True)
 
+    # remove the dependencies' command line launchers: the plugin doesn't use them,
+    # and they contain the path of the Python that built them, including the user name
+    rmtree(os.path.join(output, "bin"), ignore_errors=True)
+
     # remove any dependencies' readmes that might've ended up in plugin root
     for readme in glob(f"{output}/[rR][eE][aA][dD][mM][eE]*"):
         os.remove(readme)
