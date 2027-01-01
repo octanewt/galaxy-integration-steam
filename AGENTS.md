@@ -95,9 +95,9 @@ inv generate-protobuf-messages    # deletes and regenerates messages/
 ## Releases
 
 - `src/version.py` holds `__version__`, `__branch__` and `__changelog__`. There is no `src/manifest.json`; `inv build` generates the manifest from `version.py` and constants in `tasks.py`.
-- This fork is released from `octanewt/galaxy-integration-steam` (`REPOSITORY` in `tasks.py`) and installed with Scoop. Its versions start at 9.0.0 so that they stay above upstream's.
+- This fork is released from `octanewt/galaxy-integration-steam` (`REPOSITORY` in `tasks.py`) and installed with Scoop from the `octanewt/scoop-galaxy` bucket. Its versions start at 9.0.0 so that they stay above upstream's.
 - Leave `current_version.json` at upstream's v2.0. The manifest's `update_url` points to it, and Galaxy downloads any newer version listed there. Galaxy can't replace Scoop's link, so that install fails and the plugin doesn't start until the user clicks Retry.
-- To release: bump `__version__`, run `inv build --ziparchive windows.zip`, and attach that exact file to a GitHub release tagged `v<version>`. Then update `version`, `url` and `hash` in `scoop/galaxy-steam.json`. Every build has a different hash, so don't rebuild after hashing.
+- To release: bump `__version__`, run `inv build --ziparchive windows.zip`, and attach that exact file to a GitHub release tagged `v<version>`. Then update `bucket/galaxy-steam.json` in `octanewt/scoop-galaxy`; its `AGENTS.md` has the steps. Every build has a different hash, so don't replace the file of a published release.
 - Never change `GUID` in `tasks.py`; it identifies the installed plugin.
 
 ## Branches
