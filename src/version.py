@@ -1,6 +1,14 @@
-__version__ = "2.0"
+__version__ = "9.0.0"
 __branch__ = "galaxy-2.1"
 __changelog__ = {
+    "9.0.0": """
+    - Fork release; the high version number keeps Galaxy from replacing it with an upstream release
+    - Merge upstream pull requests #190 and #191
+    - Fix closing Steam when it is installed in the default folder
+    - Fix library getting stuck as not ready after launching a game
+    - Fix duplicate licenses in the games cache
+    - Resume achievement and game time imports after a reconnect
+    """,
     "2.0": """
     - Upgrade to Python 3.13
     - Upgrade dependencies

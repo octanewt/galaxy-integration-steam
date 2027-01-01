@@ -16,6 +16,7 @@ from invoke import task
 from invoke.exceptions import Exit
 
 GUID = "ca27391f-2675-49b1-92c0-896d43afa4f8"
+REPOSITORY = "octanewt/galaxy-integration-steam"
 system = platform.system()
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
@@ -158,6 +159,7 @@ def build(c, output="output", ziparchive=None):
 
     # copy plugin readme
     copyfile("README.md", os.path.join(output, "README.md"))
+    copyfile("LICENSE", os.path.join(output, "LICENSE"))
 
     # create manifest
     manifest = {
@@ -168,9 +170,10 @@ def build(c, output="output", ziparchive=None):
         "description": "Galaxy Steam plugin",
         "author": "Friends of Galaxy",
         "email": "friendsofgalaxy@gmail.com",
-        "url": "https://github.com/FriendsOfGalaxy/galaxy-integration-steam",
-        "update_url": f"https://raw.githubusercontent.com/FriendsOfGalaxy/galaxy-integration-steam/{metadata['__branch__']}/current_version.json",
-        "script": "plugin.py"
+        "url": f"https://github.com/{REPOSITORY}",
+        "update_url": f"https://raw.githubusercontent.com/{REPOSITORY}/{metadata['__branch__']}/current_version.json",
+        "script": "plugin.py",
+        "python_version": "3.13"
     }
     with open(os.path.join(output, "manifest.json"), "w") as file_:
         json.dump(manifest, file_, indent=4)
